@@ -1,11 +1,12 @@
 from sqlalchemy.orm import Session
-from fastapi import Depends,APIRouter
+from fastapi import Depends,APIRouter,WebSocket
 from typing import Annotated
 from Api.Dependencies import get_db, get_current_user
 from Models import User
-from Services import ChatService
+from Services.ChatService import ChatService
 from uuid import UUID
 from Schemas.MessageSchemas import SendMessageRequest
+
 
 router = APIRouter(prefix="/chat",tags=["Message"])
 
@@ -13,6 +14,10 @@ router = APIRouter(prefix="/chat",tags=["Message"])
 @router.get("/")
 async def get_my_chats(db: Annotated[Session, Depends(get_db)],current_user: Annotated[User,Depends(get_current_user)]):
     return ChatService.get_my_chats(db,current_user)
+
+@router.websocket("/{chat_id}")
+async def websocket_chat(websocket: WebSocket,chat_id:UUID,user_id:UUID,db: Annotated[Session, Depends(get_db)]):
+    return await ChatService.websocket_chat(websocket,chat_id,user_id,db)
 
 @router.get("/{chat_id}/messages")
 async def get_messages(chat_id: UUID,db: Annotated[Session, Depends(get_db)],current_user: Annotated[User,Depends(get_current_user)]):
