@@ -51,12 +51,15 @@ class AuthService:
             active_sessions[0].is_revoked = True
         
         if user_record.is_active:
-            access_token=create_access_token(user_record.user_id)
+            
             refresh_token=create_refresh_token()
             
             token_details=UserSession(user_id=user_record.user_id,refresh_token=refresh_token)
         
             db.add(token_details)
+            db.flush()
+
+            access_token=create_access_token(user_record.user_id,token_details.id)
             db.commit()
         
             response.set_cookie(
@@ -101,12 +104,15 @@ class AuthService:
         db.commit()
         db.refresh(details) # Here we don't need refresh actually but I have here just for the learning purpose
 
-        access_token=create_access_token(details.user_id)
+        
         refresh_token=create_refresh_token()
         
         token_details=UserSession(user_id=details.user_id,refresh_token=refresh_token)
 
         db.add(token_details)
+        db.flush()
+
+        access_token=create_access_token(details.user_id,token_details.id)
         db.commit()
 
         response.set_cookie(
@@ -154,7 +160,7 @@ class AuthService:
         if not user.is_active:
             raise HTTPException(status_code=403,detail="User account inactive")
 
-        new_access_token=create_access_token(token_record.user_id)
+        new_access_token=create_access_token(token_record.user_id,token_record.id)
         new_refresh_token=create_refresh_token()
 
         token_record.refresh_token=new_refresh_token
@@ -283,3 +289,24 @@ class AuthService:
         db.commit()
 
         return {"message": "Password changed successfully"}
+
+# AN API ENDPOINT TO LOGOUT A USER 
+    @staticmethod
+    def logout(request: Request, response: Response, db: Session):
+
+        refresh_token = request.cookies.get("refresh_token")
+
+        if refresh_token:
+
+            token_record = db.query(UserSession).filter(
+                UserSession.refresh_token == refresh_token
+            ).first()
+
+            if token_record:
+                token_record.is_revoked = True
+                db.commit()
+
+        response.delete_cookie("access_token")
+        response.delete_cookie("refresh_token")
+
+        return {"message": "Logged out successfully"}

@@ -58,3 +58,12 @@ async def otp_verify(db:Annotated[Session,Depends(get_db)],verify_otp:Verificati
 async def reset_password(db:Annotated[Session,Depends(get_db)],password_reset:PasswordReset):
     
     return AuthService.resetpassword(db,password_reset)
+
+
+# **********************************Logout User***************************************************
+
+# AN API ENDPOINT TO LOGOUT A USER
+@router.post("/logout")
+def logout(request: Request,response: Response,db: Annotated[Session, Depends(get_db)]):
+
+    return AuthService.logout(request, response, db)

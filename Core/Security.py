@@ -13,9 +13,10 @@ load_dotenv("Credentials.env")
 secret_key=os.getenv("SECRET_KEY")
 algorithm='HS256'
 
-def create_access_token(user_id:int):
+def create_access_token(user_id:int,session_id:int):
     payload={
         "sub":str(user_id),
+        "sid": str(session_id),
         "type":"access",
         "iat":datetime.now(timezone.utc),
         "exp": datetime.now(timezone.utc)+ timedelta(minutes=15)

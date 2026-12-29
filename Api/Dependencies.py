@@ -4,7 +4,7 @@ from jose.exceptions import JWTError, ExpiredSignatureError
 from Database import SessionLocal
 from typing import Annotated
 from sqlalchemy.orm import Session
-from Models import User,UserRole
+from Models import User,UserRole,UserSession
 from dotenv import load_dotenv
 import os
 
@@ -35,8 +35,9 @@ def get_current_user(request:Request,db:Annotated[Session,Depends(get_db)]):
             algorithms=["HS256"])
 
         user_id=decode_token.get("sub")
+        session_id = decode_token.get("sid")
 
-        if user_id is None:
+        if user_id is None or session_id is None or decode_token.get("type") != "access":
             raise HTTPException(status_code=401,detail="Invalid token")
         
     except ExpiredSignatureError:
@@ -45,10 +46,18 @@ def get_current_user(request:Request,db:Annotated[Session,Depends(get_db)]):
     except JWTError:
         raise HTTPException(status_code=401,detail="Invalid token")
 
+    session_record = db.query(UserSession).filter(UserSession.id == session_id,
+                                                  UserSession.user_id == user_id).first()
+    if not session_record or session_record.is_revoked:
+        raise HTTPException(status_code=401,detail="Session invalid or revoked")
+
     user_details=db.query(User).filter(User.user_id==user_id).first()
 
     if not user_details:
         raise HTTPException(status_code=401,detail="User not found")
+
+    if not user_details.is_active:
+        raise HTTPException(status_code=403,detail="User account is inactive")
     
     return user_details
 
