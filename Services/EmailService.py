@@ -45,3 +45,51 @@ def send_otp_email(receiver_email: str, otp: str):
     """
     
     send_email(receiver_email,subject,body)
+
+def send_trip_request_email(
+    receiver_email: str,
+    status: str,
+    pickup_location: str,
+    destination: str
+):
+
+    if status == "APPROVED":
+        subject = "Trip Request Approved"
+
+        body = f"""Hello,
+
+        Your request to join the trip has been approved!
+
+        Trip Details:
+        Pickup: {pickup_location}
+        Destination: {destination}
+
+        You can now access the trip group chat to communicate
+        with the other members.
+
+        Regards,
+        Sherin Saji
+        """
+
+    elif status == "REJECTED":
+        subject = "Trip Request Declined"
+
+        body = f"""Hello,
+
+        Unfortunately, your request to join the trip
+        has been declined.
+
+        Trip Details:
+        Pickup: {pickup_location}
+        Destination: {destination}
+
+        You can explore other available trips in the application.
+
+        Regards,
+        Sherin Saji
+        """
+
+    else:
+        return
+
+    send_email(receiver_email, subject, body)

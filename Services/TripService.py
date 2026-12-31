@@ -5,6 +5,8 @@ from sqlalchemy.orm import Session
 from Models import Trip,User,TripRequest, RequestStatus,TripStatus, ChatRoom,ChatMessage, ChatParticipant
 from Schemas.TripSchemas import AddRequest,TripResponse,NearbyTripResponse,RequestTrip
 from Core.GeoUtils import calculate_distance
+from fastapi import BackgroundTasks
+from Services.EmailService import send_trip_request_email
 
 class TripService:
 
@@ -130,11 +132,26 @@ class TripService:
             3. Calculate distance
             4. Return only trips within radius"""
          
-         trips = db.query(Trip,User.username).join(User,User.user_id == Trip.user_id).filter(Trip.user_id != current_user.user_id,Trip.status == TripStatus.OPEN.value).all()
-
+         trips = (
+            db.query(Trip, User.username, TripRequest.status)
+            .join(
+                User,
+                User.user_id == Trip.user_id
+            )
+            .outerjoin(
+                TripRequest,
+                (TripRequest.trip_id == Trip.trip_id) &
+                (TripRequest.requester_id == current_user.user_id)
+            )
+            .filter(
+                Trip.user_id != current_user.user_id,
+                Trip.status == TripStatus.OPEN.value
+            )
+            .all()
+         )
          nearby_trips = []
         
-         for item , username in trips:
+         for item , username , request_status in trips:
 
             distance = calculate_distance(latitude,longitude,item.pickup_latitude,item.pickup_longitude)
 
@@ -142,7 +159,7 @@ class TripService:
 
                 trip_response = TripResponse.model_validate(item)
 
-                nearby_trips.append(NearbyTripResponse(**trip_response.model_dump(),username=username,distance=round(distance, 2)))
+                nearby_trips.append(NearbyTripResponse(**trip_response.model_dump(),username=username,distance=round(distance, 2),request_status=request_status))
 
          nearby_trips.sort(key=lambda x: x.distance)
 
@@ -176,7 +193,8 @@ class TripService:
             db.commit()
 
             return {
-                "message": "Trip request sent"
+                "message": "Trip request sent",
+                "request_status": existing_request.status
             }                    
 
         request = TripRequest(trip_id=trip_id,requester_id=current_user.user_id,requester_latitude=trip_request.requester_latitude,requester_longitude=trip_request.requester_longitude)
@@ -186,7 +204,8 @@ class TripService:
         db.refresh(request)
 
         return {
-                  "message": "Trip request sent"
+                  "message": "Trip request sent",
+                  "request_status": request.status
                 }
         
     @staticmethod
@@ -220,12 +239,17 @@ class TripService:
         return result
 
     @staticmethod
-    def approve_request(db: Session,current_user: User,request_id: UUID):
+    def approve_request(db: Session,current_user: User,request_id: UUID,background_tasks: BackgroundTasks):
 
         request = db.query(TripRequest).filter(TripRequest.request_id == request_id).first()
 
         if not request:
             raise HTTPException(status_code=404,detail="Request not found")
+
+        requester = db.query(User).filter(User.user_id == request.requester_id).first()
+        
+        if not requester:
+            raise HTTPException(status_code=404,detail="Requester not found")
 
         trip = db.query(Trip).filter(Trip.trip_id == request.trip_id).first()
 
@@ -279,17 +303,30 @@ class TripService:
 
         db.commit()
 
+        background_tasks.add_task(
+        send_trip_request_email,
+        receiver_email=requester.email_id,
+        status=RequestStatus.APPROVED.value,
+        pickup_location=trip.pickup_location,
+        destination=trip.destination
+        )
+
         return {
             "message": "Request approved"
         }
 
     @staticmethod
-    def reject_request(db: Session,current_user: User,request_id: UUID):
+    def reject_request(db: Session,current_user: User,request_id: UUID,background_tasks: BackgroundTasks):
 
         request = (db.query(TripRequest).filter(TripRequest.request_id == request_id).first())
 
         if not request:
             raise HTTPException(status_code=404,detail="Request not found")
+
+        requester = db.query(User).filter(User.user_id == request.requester_id).first()
+
+        if not requester:
+            raise HTTPException(status_code=404,detail="Requester not found")
 
         trip = db.query(Trip).filter(Trip.trip_id == request.trip_id).first()
 
@@ -310,6 +347,14 @@ class TripService:
         request.status = RequestStatus.REJECTED.value
 
         db.commit()
+
+        background_tasks.add_task(
+        send_trip_request_email,
+        receiver_email=requester.email_id,
+        status=RequestStatus.REJECTED.value,
+        pickup_location=trip.pickup_location,
+        destination=trip.destination
+        )
 
         return {
             "message": "Request rejected"

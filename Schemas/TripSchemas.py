@@ -84,3 +84,4 @@ class TripResponse(BaseModel):
 class NearbyTripResponse(TripResponse):
     distance: float
     username:str
+    request_status: Optional[str] = None

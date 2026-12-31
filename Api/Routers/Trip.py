@@ -1,4 +1,4 @@
-from fastapi import APIRouter,status,Depends
+from fastapi import APIRouter, BackgroundTasks,status,Depends
 from typing import Annotated
 from uuid import UUID
 from sqlalchemy.orm import Session
@@ -46,9 +46,9 @@ async def request_trip(trip_id: UUID,db: Annotated[Session, Depends(get_db)],cur
     return TripService.request_trip(db,current_user,trip_id,trip_request)
 
 @router.put("/requests/{request_id}/approve")
-async def approve_request(request_id: UUID,db: Annotated[Session, Depends(get_db)],current_user: Annotated[User,Depends(get_current_user)]):
-    return TripService.approve_request(db,current_user,request_id)
+async def approve_request(request_id: UUID,background_tasks: BackgroundTasks,db: Annotated[Session, Depends(get_db)],current_user: Annotated[User,Depends(get_current_user)]):
+    return TripService.approve_request(db,current_user,request_id,background_tasks)
 
 @router.put("/requests/{request_id}/reject")
-async def reject_request(request_id: UUID,db: Annotated[Session, Depends(get_db)],current_user: Annotated[User,Depends(get_current_user)]):
-    return TripService.reject_request(db,current_user,request_id)
+async def reject_request(request_id: UUID,background_tasks: BackgroundTasks,db: Annotated[Session, Depends(get_db)],current_user: Annotated[User,Depends(get_current_user)]):
+    return TripService.reject_request(db,current_user,request_id,background_tasks)
