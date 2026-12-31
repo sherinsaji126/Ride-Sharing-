@@ -1,6 +1,7 @@
 from sqlalchemy.orm import Session
 from Models import User,ChatParticipant,ChatMessage,ChatRoom
 from uuid import UUID
+from Schemas.ChatSchemas import RenameChat
 from Schemas.MessageSchemas import SendMessageRequest
 from fastapi import HTTPException,WebSocketDisconnect,WebSocket
 from Core import manager 
@@ -139,3 +140,84 @@ class ChatService:
 
         finally:
             manager.disconnect(websocket, chat_id)
+
+    @staticmethod
+    def get_chat_members(db: Session,chat_id,current_user: User):
+
+        chat = db.query(ChatRoom).filter(ChatRoom.group_id == chat_id).first()
+
+        if not chat:
+            raise HTTPException(status_code=404,detail="Chat group not found")
+
+        # Verify logged-in user belongs to the group
+        membership = db.query(ChatParticipant).filter(
+            ChatParticipant.chat_id == chat_id,
+            ChatParticipant.user_id == current_user.user_id
+        ).first()
+
+        if not membership:
+            raise HTTPException(status_code=403,detail="You are not a member of this group")
+
+        # Retrieve all group members, including the owner
+        members = (
+            db.query(User)
+            .join(
+                ChatParticipant,
+                User.user_id == ChatParticipant.user_id
+            )
+            .filter(
+                ChatParticipant.chat_id == chat_id
+            )
+            .all()
+        )
+
+        return {
+            "group_id": str(chat.group_id),
+            "group_name": chat.group_name,
+            "total_members": len(members),
+            "members": [
+                {
+                    "user_id": str(member.user_id),
+                    "username": member.username,
+                    "is_owner": member.user_id == chat.owner_id
+                }
+                for member in members
+            ]
+        }
+
+    @staticmethod
+    def rename_chat(db: Session,chat_id,current_user: User,chat_details: RenameChat):
+
+        chat = db.query(ChatRoom).filter(ChatRoom.group_id == chat_id).first()
+
+        if not chat:
+            raise HTTPException(
+                status_code=404,
+                detail="Chat group not found"
+            )
+
+        # Only the group owner can rename the group
+        if chat.owner_id != current_user.user_id:
+            raise HTTPException(
+                status_code=403,
+                detail="Only the group owner can rename the group"
+            )
+
+        new_name = chat_details.group_name.strip()
+
+        if not new_name:
+            raise HTTPException(
+                status_code=422,
+                detail="Group name cannot be empty"
+            )
+
+        chat.group_name = new_name
+
+        db.commit()
+        db.refresh(chat)
+
+        return {
+            "group_id": str(chat.group_id),
+            "group_name": chat.group_name,
+            "message": "Group renamed successfully"
+        }

@@ -28,3 +28,7 @@ async def send_message(chat_id: UUID,message_details: SendMessageRequest,db: Ann
     
     return ChatService.send_message(db,current_user,chat_id,message_details)
 
+@router.get("/{chat_id}/members")
+def get_chat_members(chat_id: UUID,current_user: Annotated[User, Depends(get_current_user)],db: Annotated[Session, Depends(get_db)]):
+
+    return ChatService.get_chat_members(db,chat_id,current_user)
