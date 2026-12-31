@@ -37,10 +37,10 @@ def send_otp_email(receiver_email: str, otp: str):
     
     If you did not request a password reset, please ignore this email.
     
-    Note : This mail has been sent to you for learning purpose only
 
     Regards,
     Sherin Saji 
+    Founder, HumSafar
     
     """
     
@@ -69,6 +69,7 @@ def send_trip_request_email(
 
         Regards,
         Sherin Saji
+        Founder, HumSafar
         """
 
     elif status == "REJECTED":
@@ -87,9 +88,37 @@ def send_trip_request_email(
 
         Regards,
         Sherin Saji
+        Founder, HumSafar
         """
 
     else:
         return
+
+    send_email(receiver_email, subject, body)
+
+def send_welcome_email(receiver_email: str, username: str):
+
+    subject = "Welcome to HumSafar!"
+
+    body = f"""Hello {username},
+
+    Welcome to HumSafar!
+
+    We're excited to have you join our ride-sharing community.
+
+    With HumSafar, you can:
+    - Discover nearby rides.
+    - Connect with fellow travellers.
+    - Share journeys and travel costs.
+    - Communicate with passengers through group chat.
+
+    Your account has been successfully created.
+
+    We hope you enjoy your journey with HumSafar!
+
+    Regards,
+    Sherin Saji
+    Founder, HumSafar
+    """
 
     send_email(receiver_email, subject, body)

@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 from Api.Dependencies import get_db
 from Services.AuthService import AuthService
 from Schemas.AuthSchemas import UserDetailsLogin,RegisterUser,PasswordReset, ChangePassword,UserDetails,VerificationOTP
+from fastapi import BackgroundTasks
 
 router = APIRouter(prefix="/auth",tags=["Authentication"])
 
@@ -22,9 +23,9 @@ async def verify_user(response : Response,db:Annotated[Session,Depends(get_db)],
 # 200 is the default status code for a successful response in FastAPI, for GET, PUT, PATCH, POST or DELETE endpoints.
 # But by REST convention, creating something should return 201 Created, so for create endpoints we should set it by ourselves.
 @router.post("/register",status_code=status.HTTP_201_CREATED,response_model=RegisterUser)
-async def add_user(response:Response,db:Annotated[Session,Depends(get_db)], user_details:UserDetails):
+async def add_user(response:Response,db:Annotated[Session,Depends(get_db)], user_details:UserDetails,background_tasks: BackgroundTasks):
 
-    return AuthService.adduser(response,db,user_details)
+    return AuthService.adduser(response,db,user_details,background_tasks)
 
 # ************************************Refresh Token**********************************************
 

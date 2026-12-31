@@ -1,4 +1,4 @@
-from fastapi import HTTPException,Response,Request
+from fastapi import BackgroundTasks, HTTPException,Response,Request
 # from starlette import status
 
 #Passlib is a Python library for secure password hashing. 
@@ -19,6 +19,7 @@ from datetime import datetime,timedelta,timezone
 import secrets
 from Services.EmailService import send_otp_email
 from Core.Security import create_access_token,create_refresh_token,hash_password,verify_password
+from Services.EmailService import send_welcome_email
 
 # ************************************Login************************************************
        
@@ -89,7 +90,7 @@ class AuthService:
 
 # ************************************Register************************************************
     @staticmethod
-    def adduser(response:Response,db:Session, user_details:UserDetails)->RegisterUser:
+    def adduser(response:Response,db:Session, user_details:UserDetails,background_tasks: BackgroundTasks)->RegisterUser:
 
         existing_user=db.query(User).filter((User.email_id==user_details.email_id) | (User.username==user_details.username)).first()
 
@@ -131,7 +132,12 @@ class AuthService:
             secure=False, # True during Production
             samesite="lax"
             )
-        
+
+        background_tasks.add_task(
+        send_welcome_email,
+        receiver_email=details.email_id,
+        username=details.username
+)
         return {
 
         "email_id": details.email_id,
